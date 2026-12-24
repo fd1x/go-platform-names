@@ -1,0 +1,95 @@
+---
+
+# see https://taskfile.dev/docs/reference/schema#version
+version: '3'
+
+silent: true
+
+# The includes are maintainer tooling kept in a sibling checkout. Every one is
+# optional, and `test`, `lint` and `lint-go` are defined here so they also run
+# in a clone on its own.
+includes:
+  claude:
+    taskfile: ../tooling/taskfiles/claude.yml
+    flatten: true
+    optional: true
+  go:
+    taskfile: ../tooling/taskfiles/go.yml
+    flatten: true
+    optional: true
+    excludes: [test, lint-go]
+  markdown:
+    taskfile: ../tooling/taskfiles/markdown.yml
+    flatten: true
+    optional: true
+  prose:
+    taskfile: ../tooling/taskfiles/prose.yml
+    flatten: true
+    optional: true
+  semgrep:
+    taskfile: ../tooling/taskfiles/semgrep.yml
+    flatten: true
+    optional: true
+  yaml:
+    taskfile: ../tooling/taskfiles/yaml.yml
+    flatten: true
+    optional: true
+
+vars:
+  TOOLING: '{{.TASKFILE_DIR}}/../tooling'
+  XCODE_PLATFORMS: /Applications/Xcode.app/Contents/Developer/Platforms
+
+tasks:
+  test:
+    desc: Run tests with the race detector (arguments after -- replace -count=1 ./...)
+    cmds:
+      - cmd: go run '{{.TOOLING}}/goroutineleak.go' -race {{.CLI_ARGS | default "-count=1 ./..."}}
+        if: test -f '{{.TOOLING}}/goroutineleak.go'
+      - cmd: go test -race {{.CLI_ARGS | default "-count=1 ./..."}}
+        if: test ! -f '{{.TOOLING}}/goroutineleak.go'
+
+  lint:
+    desc: Run all linters
+    cmds:
+      - task: lint-go
+      - cmd: '"{{.TASK_EXE}}" lint-markdown lint-yaml lint-prose'
+        if: test -d '{{.TOOLING}}/taskfiles'
+
+  lint-go:
+    desc: Run gofmt, golangci-lint and govulncheck
+    cmds:
+      - |
+        set -euo pipefail
+        unformatted="$(gofmt -l .)"
+        if [ -n "${unformatted}" ]; then
+          printf 'not gofmt-formatted:\n%s\n' "${unformatted}" >&2
+          exit 1
+        fi
+      - cmd: golangci-lint run --config '{{.TOOLING}}/golangci.yml' ./...
+        if: test -f '{{.TOOLING}}/golangci.yml'
+      - cmd: golangci-lint run ./...
+        if: test ! -f '{{.TOOLING}}/golangci.yml'
+      - govulncheck ./...
+
+  refresh:
+    desc: Rewrite data/apple.json from AppleDB's newest commit and list what changed
+    cmds:
+      - |
+        set -euo pipefail
+        work="$(mktemp -d)"
+        trap 'rm -rf "${work}"' EXIT
+        git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/littlebyteorg/appledb.git "${work}/appledb"
+        git -C "${work}/appledb" sparse-checkout set deviceFiles
+        commit="$(git -C "${work}/appledb" rev-parse HEAD)"
+        date="$(git -C "${work}/appledb" log -1 --format=%cs)"
+        go run ./internal/tabledata refresh "${work}/appledb" "${commit}" "${date}"
+
+  compare-xcode:
+    desc: List where Xcode's own device names differ from the table (macOS with Xcode; copies nothing)
+    cmds:
+      - |
+        set -euo pipefail
+        for platform in iPhoneOS AppleTVOS WatchOS XROS; do
+          sqlite3 -readonly "{{.XCODE_PLATFORMS}}/${platform}.platform/usr/standalone/device_traits.db" \
+            'select distinct ProductType, ProductDescription from Devices order by 1'
+        done | go run ./internal/tabledata compare
