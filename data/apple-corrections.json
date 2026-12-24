@@ -1,0 +1,22 @@
+{
+  "MacPro5,1": {
+    "appledb": "Mac Pro (Late 2010) or Mac Pro Server (Mid 2010) or Mac Pro (Mid 2012) or Mac Pro Server (Mid 2012)",
+    "name": "Mac Pro (Mid 2010) or Mac Pro Server (Mid 2010) or Mac Pro (Mid 2012) or Mac Pro Server (Mid 2012)",
+    "source": "https://support.apple.com/en-us/102887"
+  },
+  "Mac18,2": {
+    "appledb": "iMac (24-inch, M6, 2026)",
+    "name": "",
+    "source": "https://support.apple.com/en-us/108054"
+  },
+  "Mac18,3": {
+    "appledb": "",
+    "name": "iMac (24-inch, M6, Two ports)",
+    "source": "https://support.apple.com/en-us/108054"
+  },
+  "Mac18,4": {
+    "appledb": "",
+    "name": "iMac (24-inch, M6, Four ports)",
+    "source": "https://support.apple.com/en-us/108054"
+  }
+}
