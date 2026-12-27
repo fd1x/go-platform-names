@@ -12,6 +12,7 @@
   - [Usage](#usage)
     - [Install](#install)
     - [Look up an identifier](#look-up-an-identifier)
+    - [Technical specifications](#technical-specifications)
     - [What it covers](#what-it-covers)
   - [Notes](#notes)
     - [Where the names come from](#where-the-names-come-from)
@@ -67,6 +68,19 @@ joined with "or": `MacBook Air (13-inch, Early 2015) or MacBook Air (13-inch, 20
 A simulator reports the Mac's architecture. A Mac's own identifier is in `hw.model`; its `hw.machine` is `arm64` or `x86_64`, which is answered as a
 simulator here.
 
+### Technical specifications
+
+`device.SpecsURL` is the address of Apple's technical specifications: `https://support.apple.com/111898` for `iPad12,1`. It names no language, so
+Apple opens it in the reader's own.
+
+It is empty for 51 of the 444 identifiers:
+
+- **Several products share the identifier, and each has a page of its own.** The identifier cannot tell which one it is, so there is no link: 30 Macs, such as
+  `MacBookAir7,2`, `MacBookPro15,1` and `iMac12,1`; `Watch1,1` and `Watch1,2`, also sold as Sport and Edition; and `iPod5,1`, also sold with 16 GB and no rear camera.
+- **No page could be proven:** `MacBook1,1`, `MacBookAir1,1`, `MacBookPro1,1`, `MacBookPro1,2`, `MacBookPro2,1`, `MacBookPro2,2`, `MacBookPro4,1`, `MacBookPro5,1`,
+  `MacPro1,1`, `MacPro2,1`, `iMac4,2`, `iMac13,3`, `Xserve1,1`, `Xserve2,1` and `Xserve3,1`.
+- **Never on sale as such:** `ADP2,1`, `ADP3,2` and `VirtualMac2,1`.
+
 ### What it covers
 
 iPhone, iPad, iPod touch, Apple Watch, Apple TV, Apple Vision Pro, and Macs since the first with an Intel processor. PowerPC Macs, HomePod,
@@ -90,6 +104,10 @@ The table was compared on 2026-12-24 with two of Apple's own sources, from which
 - the device list in Xcode 27.3, for iPhone, iPad, iPod touch, Apple Watch, Apple TV and Apple Vision Pro: no differences;
 - Apple's support pages for identifying a Mac, for the Macs they list: the same models, though AppleDB often says more, such as the chip.
 
+`data/apple-specs.json` has the numbers of Apple's specifications pages, collected on 2026-12-27 from its pages for identifying a device and its
+[index of manuals and specifications](https://support.apple.com/en-us/docs). Only the numbers were taken, no text. A page is in when it names the device: for most Macs, Apple gives the
+identifier beside the link; for all others, the page's title names the same product. All 248 pages answered that day.
+
 ### What is not confirmed
 
 For 48 of the 444 identifiers there is AppleDB's word alone, because neither of Apple's sources lists them:
@@ -111,6 +129,7 @@ task test          # go test -race ./...
 task lint          # gofmt, golangci-lint, govulncheck; text linters where the maintainers' tooling is
 task refresh       # rewrite the table from AppleDB's newest commit, and list what changed
 task compare-xcode # list where the installed Xcode names a device differently
+task check-specs   # ask Apple whether every specifications page still has the right title; takes about five minutes
 ```
 
 See the [contributing guidelines](https://github.com/fd1x/.github/blob/main/CONTRIBUTING.md). A missing or wrong name is best fixed in

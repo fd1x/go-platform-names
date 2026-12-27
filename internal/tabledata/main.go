@@ -1,20 +1,24 @@
-// Command tabledata maintains data/apple.json. `task refresh` and
-// `task compare-xcode` run it from the root of the repository.
+// Command tabledata maintains data/apple.json and checks it and
+// data/apple-specs.json. `task refresh`, `task compare-xcode` and
+// `task check-specs` run it from the root of the repository.
 package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	platformnames "github.com/fd1x/go-platform-names"
 )
@@ -77,10 +81,12 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	switch {
 	case len(args) == 4 && args[0] == "refresh":
 		return refresh(args[1], args[2], args[3], out)
+	case len(args) == 1 && args[0] == "check-specs":
+		return checkSpecs(context.Background(), &http.Client{Timeout: time.Minute}, "https://support.apple.com/", specsPause, out)
 	case len(args) == 1 && args[0] == "compare":
 		return compare(in, out)
 	}
-	return errors.New("usage: tabledata refresh <AppleDB checkout> <commit> <date> | tabledata compare < identifier|name lines")
+	return errors.New("usage: tabledata refresh <AppleDB checkout> <commit> <date> | tabledata check-specs | tabledata compare < identifier|name lines")
 }
 
 func refresh(checkout, commit, date string, out io.Writer) error {
@@ -118,7 +124,7 @@ func refresh(checkout, commit, date string, out io.Writer) error {
 }
 
 func readJSON(path string, into any) error {
-	data, err := os.ReadFile(path) //nolint:gosec // one of the two constants above
+	data, err := os.ReadFile(path) //nolint:gosec // a constant path
 	if err != nil {
 		return err
 	}

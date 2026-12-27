@@ -14,6 +14,9 @@ A Go module that names a device from the model identifier it reports. It is publ
 - **Never guess a name.** An identifier without a source stays out, and is answered with its type alone.
 - **Never copy a list without a license, nor Xcode's device list**: `task compare-xcode` only compares with it. After a refresh, run it, and check
   new Macs, which Xcode does not list, against Apple's support pages. Then correct the dates and the unconfirmed models in `README.md`.
+- **`data/apple-specs.json` is kept by hand**: the number of a specifications page and the identifiers it is for. Never guess one: the page's title has to name the device.
+  An identifier whose products have different pages gets none. After a change, and now and then, run `task check-specs`; it asks Apple one page a second, so never in CI.
+  A new device needs its page added after `task refresh`, and the counts in `README.md` with it.
 - **Input comes from strangers**: `ErrMalformed` never repeats it.
 - **Android gets a function and a data file of its own** (`LookupAndroidDevice`, by manufacturer and model code) that answers with the same `Device`.
 

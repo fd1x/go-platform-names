@@ -93,3 +93,8 @@ tasks:
           sqlite3 -readonly "{{.XCODE_PLATFORMS}}/${platform}.platform/usr/standalone/device_traits.db" \
             'select distinct ProductType, ProductDescription from Devices order by 1'
         done | go run ./internal/tabledata compare
+
+  check-specs:
+    desc: Ask Apple, about one page a second, whether every address in data/apple-specs.json still has the right title
+    cmds:
+      - go run ./internal/tabledata check-specs

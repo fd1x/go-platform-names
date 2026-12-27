@@ -39,7 +39,10 @@ func TestLookupAppleDeviceKnown(t *testing.T) {
 		t.Run(identifier, func(t *testing.T) {
 			got, err := LookupAppleDevice(identifier)
 			require.NoError(t, err)
-			assert.Equal(t, Device{Identifier: identifier, Name: want.name, Type: want.kind, Known: true}, got)
+			assert.Equal(t, want.name, got.Name)
+			assert.Equal(t, want.kind, got.Type)
+			assert.Equal(t, identifier, got.Identifier)
+			assert.True(t, got.Known)
 			assert.Equal(t, want.name, got.String())
 		})
 	}
@@ -95,29 +98,78 @@ func TestAppleTable(t *testing.T) {
 }
 
 // encoding/json keeps the last of two equal keys without a word.
-func TestAppleTableHasNoDuplicates(t *testing.T) {
-	decoder := json.NewDecoder(bytes.NewReader(appleJSON))
-	seen := map[string]bool{}
+func TestTablesHaveNoDuplicates(t *testing.T) {
+	assert.Len(t, keys(t, appleJSON, "devices"), len(appleNames()))
+
+	var specs struct {
+		Pages map[string][]string `json:"pages"`
+	}
+	require.NoError(t, json.Unmarshal(appleSpecsJSON, &specs))
+	assert.Len(t, keys(t, appleSpecsJSON, "pages"), len(specs.Pages))
+}
+
+// keys lists the keys of the object under the name, equal ones included.
+func keys(t *testing.T, table []byte, name string) []string {
+	t.Helper()
+	decoder := json.NewDecoder(bytes.NewReader(table))
 	for {
 		token, err := decoder.Token()
 		require.NoError(t, err)
-		if token == "devices" {
+		if token == name {
 			break
 		}
 	}
 	_, err := decoder.Token()
 	require.NoError(t, err)
+	var found []string
 	for decoder.More() {
-		identifier, err := decoder.Token()
+		token, err := decoder.Token()
 		require.NoError(t, err)
-		key, ok := identifier.(string)
+		key, ok := token.(string)
 		require.True(t, ok)
-		assert.False(t, seen[key], "%s is there twice", key)
-		seen[key] = true
-		_, err = decoder.Token()
-		require.NoError(t, err)
+		found = append(found, key)
+		var value json.RawMessage
+		require.NoError(t, decoder.Decode(&value))
 	}
-	assert.Len(t, seen, len(appleNames()))
+	return found
+}
+
+func TestSpecsURL(t *testing.T) {
+	for identifier, want := range map[string]string{
+		"iPad12,1":      "https://support.apple.com/111898",
+		"iPhone17,1":    "https://support.apple.com/121031",
+		"iPad16,3":      "https://support.apple.com/119892",
+		"iPad16,3-A":    "https://support.apple.com/119892",
+		"Mac18,3":       "https://support.apple.com/148298",
+		"Mac14,8":       "https://support.apple.com/111343", // two products, one page
+		"MacBookAir7,2": "",                                 // two products, a page each
+		"Watch1,1":      "",
+		"VirtualMac2,1": "",
+		"iPhone99,1":    "",
+		"arm64":         "",
+	} {
+		got, err := LookupAppleDevice(identifier)
+		require.NoError(t, err)
+		assert.Equal(t, want, got.SpecsURL, identifier)
+	}
+}
+
+func TestSpecsTable(t *testing.T) {
+	var table struct {
+		Pages map[string][]string `json:"pages"`
+	}
+	require.NoError(t, json.Unmarshal(appleSpecsJSON, &table))
+	require.Greater(t, len(table.Pages), 200)
+	total := 0
+	for number, identifiers := range table.Pages {
+		assert.Regexp(t, `^[0-9]{6}$`, number)
+		assert.NotEmpty(t, identifiers, number)
+		for _, identifier := range identifiers {
+			assert.Contains(t, appleNames(), identifier, number)
+		}
+		total += len(identifiers)
+	}
+	assert.Len(t, appleSpecs(), total, "an identifier is on two pages")
 }
 
 func FuzzLookupAppleDevice(f *testing.F) {

@@ -47,6 +47,10 @@ type Device struct {
 	Type Type
 	// Known says whether the identifier is in the table, or a simulator's.
 	Known bool
+	// SpecsURL is the address of Apple's technical specifications, which opens
+	// in the reader's language. It is empty when Apple has no such page, none
+	// could be proven, or products that share the identifier have one each.
+	SpecsURL string
 }
 
 // String returns the name, or the identifier when there is none.
@@ -93,6 +97,26 @@ var appleNames = sync.OnceValue(func() map[string]string {
 	return table.Devices
 })
 
+//go:embed data/apple-specs.json
+var appleSpecsJSON []byte
+
+// appleSpecs gives the number of a specifications page by identifier.
+var appleSpecs = sync.OnceValue(func() map[string]string {
+	var table struct {
+		Pages map[string][]string `json:"pages"`
+	}
+	if err := json.Unmarshal(appleSpecsJSON, &table); err != nil {
+		panic("platformnames: embedded table: " + err.Error())
+	}
+	numbers := map[string]string{}
+	for number, identifiers := range table.Pages {
+		for _, identifier := range identifiers {
+			numbers[identifier] = number
+		}
+	}
+	return numbers
+})
+
 // LookupAppleDevice looks up the identifier an Apple device reports in hw.machine
 // (hw.model on a Mac). The spelling is exact, capitals included.
 //
@@ -111,6 +135,11 @@ func LookupAppleDevice(identifier string) (Device, error) {
 	if parts == nil {
 		return Device{}, ErrMalformed
 	}
-	name, known := appleNames()[identifier[:len(identifier)-len(parts[2])]]
-	return Device{Identifier: identifier, Name: name, Type: applePrefixes[parts[1]], Known: known}, nil
+	base := identifier[:len(identifier)-len(parts[2])]
+	name, known := appleNames()[base]
+	device := Device{Identifier: identifier, Name: name, Type: applePrefixes[parts[1]], Known: known}
+	if number, found := appleSpecs()[base]; found {
+		device.SpecsURL = "https://support.apple.com/" + number
+	}
+	return device, nil
 }
